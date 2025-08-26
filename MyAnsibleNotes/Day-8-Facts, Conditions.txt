@@ -1,0 +1,452 @@
+Day-8 Agenda:
+-------------
+Facts
+Conditions
+
+==================================================================
+ 			**** FACTS *****
+==================================================================
+
+Facts are variables automatically gathered by Ansible from managed hosts.
+
+They contain system information such as hardware, network settings, OS details, IP addresses, etc.
+
+Facts are available in JSON language but can be used as yaml or jinja2 in your playbook
+
+_______________________________________________________________________________
+
+Use Of Facts
+------------
+
+Suppose you have 1 Controller Node.
+And 3 Managed Nodes.
+
+You need to create a playbook with tasks to install and configure MariaDB on a managed node that has at least 2 GB of RAM and 128 GB of storage.
+
+Using Ansible facts, you can add conditions in your playbook to ensure these system requirements are met before performing the tasks
+
+_______________________________________________________________________________
+
+How are Facts Gathered
+-----------------------
+
+Whenever a playbook runs. It runs a task in the start called "Gathering Facts".
+
+Gathering Facts collects all the information of Managed Nodes and gives it to your playbook.
+
+Then your playbook acts according to the info collected by facts.
+
+_______________________________________________________________________________
+
+Creating a simple playbook to show Gather Facts process
+--------------------------------------------------------
+[student@master ansible]$ vim gather-facts.yml
+---
+ - name: using gathering facts
+   hosts: servera
+   tasks:
+     - name: adding user
+       ansible.builtin.user:
+       name: ranjit
+       state: present
+
+:wq!
+
+
+Running the Gather Facts process
+--------------------------------------------------------
+[student@master ansible]$ ansible-playbook gather-facts.yml 
+
+PLAY [using gathering facts] ***************************************************
+
+TASK [Gathering Facts] *********************************************************
+ok: [servera]
+
+TASK [adding user] *************************************************************
+changed: [servera]
+
+PLAY RECAP *********************************************************************
+servera                    : ok=2    changed=1    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+
+[student@master ansible]$ 
+
+
+-------------------------------------------------------------------------
+
+**Note: The first task that ran was "Gathering Facts", and its output was green (which means it was successful).
+Before the playbook runs on a server, Ansible gathers information (facts) about servera first.
+
+_______________________________________________________________________________
+
+Facts Values & Setup Module
+-------------------------------
+How Are Facts Displayed?
+
+Facts are shown as key-value pairs (like variables and their values).
+They are structured in a form of array.
+
+
+How Can Admins Gather Facts?
+Admins can gather facts using the setup module in Ansible.
+This will display all the facts collected from servera.
+
+_______________________________________________________________________________
+
+
+Gathering Realtime Facts Value of Servera using Setup Module
+------------------------------------------------------------
+[student@master ansible]$ ansible servera -m setup > facts.txt
+[student@master ansible]$ vim facts.txt  ==>{then search for whatever using :/ipv4}
+
+servera | SUCCESS => {
+"ansible_facts": {
+        "ansible_all_ipv4_addresses": [
+            "10.0.0.26"
+        ],
+        "ansible_all_ipv6_addresses": [
+            "2607:fea8:4a9e:1900::a0e2",
+            "2607:fea8:4a9e:1900:20c:29ff:fed4:123b",
+            "fe80::20c:29ff:fed4:123b"
+        ],
+     "ansible_architecture": "x86_64",
+        "ansible_bios_date": "05/22/2023",
+
+          ansible_date_time": {
+            "date": "2025-08-01",
+        "weekday": "Friday",
+            "weekday_number": "5",
+            "weeknumber": "30",
+
+        "ansible_default_ipv4": {
+            "address": "10.0.0.26",
+            "alias": "ens160",
+            "broadcast": "10.0.0.255",
+            "gateway": "10.0.0.1",
+            "interface": "ens160",
+            "type": "ether"
+
+
+:
+
+_______________________________________________________________________________
+
+
+How to use these Facts Values on Ansible Playbooks 
+------------------------------------------------------------
+From Above Facts Values:- 
+ 
+The first line variable we will specify in our playbook is "ansible_facts".
+
+To get IPv4 details, the second line variable is ansible_default_ipv4.
+
+But since the first line variable already includes ansible_facts, we don’t need to repeat ansible_ from the second line.
+
+So, we write it as: ansible_facts.default_ipv4
+
+To get the IP address, we go to the third line variable, which is address.
+
+
+_______________________________________________________________________________
+
+Using Gathered Facts Value to Display IP Address in a Playbook
+---------------------------------------------------------------
+[student@master ansible]$ vim gather-facts.yml 
+---
+ - name: using gathering facts
+   hosts: all
+   tasks:
+     - name: adding user
+       ansible.builtin.debug:
+         var: ansible_facts.default_ipv4.address
+:wq!
+
+--------------------------------------------------------------------------
+
+[student@master ansible]$ ansible-playbook gather-facts.yml 
+PLAY [using gathering facts] ***************************************************
+
+TASK [Gathering Facts] *********************************************************
+ok: [servera]
+ok: [serverb]
+
+TASK [adding user] *************************************************************
+ok: [servera] => {
+    "ansible_facts.default_ipv4.address": "10.0.0.26"
+}
+ok: [serverb] => {
+    "ansible_facts.default_ipv4.address": "10.0.0.115"
+}
+
+PLAY RECAP *********************************************************************
+servera                    : ok=2    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+serverb                    : ok=2    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+
+[student@master ansible]$
+
+_______________________________________________________________________________
+
+Using Gathered Facts Value to Display OS info in a Playbook
+---------------------------------------------------------------
+
+
+[student@master ansible]$ vim gather-facts.yml 
+---
+ - name: using gathering facts
+   hosts: all
+   tasks:
+     - name: adding user
+       ansible.builtin.debug:
+         var: ansible_facts.distribution
+:wq!
+
+--------------------------------------------------------------------------
+
+[student@master ansible]$ ansible-playbook gather-facts.yml 
+
+PLAY [using gathering facts] ***************************************************
+
+TASK [Gathering Facts] *********************************************************
+ok: [servera]
+ok: [serverb]
+
+TASK [adding user] *************************************************************
+ok: [servera] => {
+    "ansible_facts.distribution": "RedHat"
+}
+ok: [serverb] => {
+    "ansible_facts.distribution": "RedHat"
+}
+
+PLAY RECAP *********************************************************************
+servera                    : ok=2    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+serverb                    : ok=2    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+
+
+
+_______________________________________________________________________________
+
+Question:- Will Fact Variables Still Work If We Stop the Default gather_facts Task
+-----------------------------------------------------------------------------
+[student@master ansible]$ vim gather-facts.yml 
+
+---
+ - name: using gathering facts
+   hosts: all
+   gather_facts: false
+   tasks:
+     - name: adding user
+       ansible.builtin.debug:
+         var: ansible_facts.distribution
+
+:wq!
+
+--------------------------------------------------------------------------
+See Below:-
+Since the facts gather task is set to false.
+Ansible will not collect system information of any remote machine using the debug module.
+See below its says "variable not defined"
+
+To gather facts set it back to "True" or manaully gather them using "setup" module.
+
+
+
+[student@master ansible]$ ansible-playbook gather-facts.yml 
+
+PLAY [using gathering facts] ***************************************************
+
+TASK [adding user] *************************************************************
+ok: [servera] => {
+    "ansible_facts.distribution": "VARIABLE IS NOT DEFINED!"
+}
+ok: [serverb] => {
+    "ansible_facts.distribution": "VARIABLE IS NOT DEFINED!"
+}
+
+PLAY RECAP *********************************************************************
+servera                    : ok=1    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+serverb                    : ok=1    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+
+[student@master ansible]$ 
+
+
+==================================================================
+ 		 **** CONDITIONS *****
+==================================================================
+
+Now we know how to gather facts values.
+But how to put conditions through those values.
+eg) install and configure mariadb on host that 2gb ram and 128gb storage.
+
+______________________________________________________________________________
+
+Putting Conditions in your playbook:
+-------------------------------------
+In ansible if/else are not used.
+We only use "when" conditions.
+"When" is always aligns with module.
+
+"when" is used when we want to put a condition in a task
+
+_______________________________________________________________________________
+
+Installing httpd in playbook using Conditions:
+----------------------------------------------
+We will put a condition using fact values and operators to install httpd only on the server named servera.
+Conditions are applied using the "when" keyword with a fact and the "==" operator.
+See Below:-
+--------------
+
+
+
+[student@master ansible]$ vim httpd-playbook.yml
+---
+ - name: installing httpd on managed hosts
+   hosts: all
+   tasks:
+     - name: installing httpd package
+       ansible.builtin.yum:
+         name: httpd
+         state: present
+       when: ansible_facts.hostname == "servera"    
+:wq!
+
+
+_______________________________________________________________________________
+
+Verifying httpd is installed from a playbook using Conditions:
+--------------------------------------------------------------
+Note: facts values have only matched on servera. Rest it has skipped.
+
+[student@master ansible]$ ansible-playbook httpd-playbook.yml 
+
+PLAY [installing httpd on managed hosts] ***************************************
+
+TASK [Gathering Facts] *********************************************************
+ok: [servera]
+ok: [serverb]
+
+TASK [installing httpd package] ************************************************
+skipping: [serverb]
+changed: [servera]
+
+PLAY RECAP *********************************************************************
+servera                    : ok=2    changed=1    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+serverb                    : ok=1    changed=0    unreachable=0    failed=0    skipped=1    rescued=0    ignored=0   
+
+[student@master ansible]$ 
+
+
+_______________________________________________________________________________
+
+Tricky Question => Installing httpd in playbook using "and operator" on existing  Conditions:
+--------------------------------------------------------------------------------
+[student@master ansible]$ vim httpd-playbook.yml
+---
+ - name: installing httpd on managed hosts
+   hosts: all
+   tasks:
+     - name: installing httpd package
+       ansible.builtin.yum:
+         name: httpd
+         state: present
+       when: ansible_facts.hostname == "servera" and ansible_facts.hostname == "serverb"     
+         #1 condtion is true for servera
+         #2 condtion is true for serverb
+        
+
+:wq!
+
+_______________________________________________________________________________
+
+Verifying that httpd installed did not isntall from playbook using "and operator" on existing  Conditions:
+--------------------------------------------------------------------------------
+
+#1 condtion is true for servera
+#2 condtion is true for serverb
+#3 run this playbook. It will not install httpd on serverb.
+
+
+
+[student@master ansible]$ ansible-playbook httpd-playbook.yml 
+
+PLAY [installing httpd on managed hosts] ***************************************
+
+TASK [Gathering Facts] *********************************************************
+ok: [serverb]
+ok: [servera]
+
+TASK [installing httpd package] ************************************************
+skipping: [servera]
+skipping: [serverb]
+
+PLAY RECAP *********************************************************************
+servera                    : ok=1    changed=0    unreachable=0    failed=0    skipped=1    rescued=0    ignored=0   
+serverb                    : ok=1    changed=0    unreachable=0    failed=0    skipped=1    rescued=0    ignored=0   
+
+-----------------------------------------------------------------------------
+
+The "and" means both conditions must be true at the same time.
+
+A hostname cannot be both "servera" AND "serverb" simultaneously, so the condition will never be true.
+
+This means no server will pass the condition, so httpd won’t be installed anywhere.
+
+
+How to fix it?
+when: ansible_facts.hostname == "servera" or ansible_facts.hostname == "serverb"
+This means install if the hostname is either "servera" or "serverb".
+
+_______________________________________________________________________________
+
+Successfully Installing httpd in playbook using "or operator" on existing  Conditions:
+--------------------------------------------------------------------------------
+
+[student@master ansible]$ vim httpd-playbook.yml
+
+name: installing httpd on managed hosts
+   hosts: all
+   tasks:
+     - name: installing httpd package
+       ansible.builtin.yum:
+         name: httpd
+         state: present
+       when: ansible_facts.hostname == "servera" or ansible_facts.hostname == "serverb"
+
+:wq!
+
+----------------------------------------------------------------------
+
+
+student@master ansible]$ ansible-playbook httpd-playbook.yml 
+
+PLAY [installing httpd on managed hosts] ***************************************
+
+TASK [Gathering Facts] *********************************************************
+ok: [servera]
+ok: [serverb]
+
+TASK [installing httpd package] ************************************************
+changed: [serverb]
+changed: [servera]
+
+PLAY RECAP *********************************************************************
+servera                    : ok=2    changed=1    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+serverb                   : ok=2    changed=1    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+
+_______________________________________________________________________________
+
+Exploring other Operators:-
+--------------------------------------------------------------------------------
+What does != means (its means not equals to - meaning install httpd on all except these servers)
+
+when: ansible_facts.hostname != "servera" ansible_facts.hostname != "serverb"
+
+1 condition is false for servera
+2 condition is false for serverb
+
+=========================================================================
+             *******END OF DAY-8 LECTURE ********
+=========================================================================
+
+
+

@@ -1,0 +1,357 @@
+Controller Mode
+
+Manage Node: 10.0.0.232
+servera : 10.0.0.26
+serverb : 10.0.0.115
+================================================================================
+Task:1 Give Student sudo permissions on both servera and server b
+-----------------------------------------------------------------
+[root@serverb ~]# vim /etc/sudoers
+## Allow root to run any commands anywhere
+root	ALL=(ALL) 	ALL
+student ALL=(ALL)	ALL
+:wq!
+
+================================================================================
+Task:2 Create ssh key pair for servera and serverb
+------------------------------------------------------
+
+You (the controller node) want to connect to and control other machines (the managed nodes) without typing a password each time.
+
+To do this, you use SSH key-based authentication — like a lock (public key) and a key (private key).
+
+Private Key   =>      Your secret key  =>     On the controller node only
+Public Key    =>      Your lock	       =>     Copied to each managed node
+
+
+
+Why do you set the private key path in ansible.cfg?
+Because when you run Ansible, it needs to prove who you are to the managed nodes — using the private key that matches the public key you gave them.
+
+So in ansible.cfg, you tell Ansible:
+[ssh_connection]
+private_key_file = /home/student/.ssh/id_rsa
+
+https://chatgpt.com/share/68731b1e-6304-8003-9d60-d437eb39e52e
+
+===========================================================================
+Create ssh key-base authentication on Control node.
+Share the public key with Managed node.
+------------------------------------------------
+
+   14  ssh-keygen
+   15  cd .ssh
+   16  ls
+   29  ssh-copy-id -i /home/student/.ssh/id_rsa.pub student@10.0.0.26
+   30  ssh student@10.0.0.26
+   31  ssh-copy-id -i /home/student/.ssh/id_rsa.pub student@10.0.0.115
+   32  ssh student@10.0.0.115
+
+
+=============================================================================
+Install ansible on control node / master node:-
+------------------------------------------------
+
+[student@master ~]$ yum install ansible-core -y
+
+
+Ansible configuration file is located at 
+/etc/ansible/ansible.cfg
+
+
+Ansible --version shows info related to ansible and pythhon version etc, config path
+[student@master ~]$ ansible --version
+
+
+===========================================================================
+         *********** Ansible Hosts/Inventory File ************
+===========================================================================
+Hosts file is also known as Inventory File.
+An Ansible inventory file contains a information of all the Manage Hosts that Ansible will manage by hostname or ip.
+You can organize these hosts into groups (like [webservers], [db], etc.) and run tasks on specific groups.
+
+=======================================================================================
+
+Creating dynamic inventory
+[student@master ~]$ sudo vim /etc/ansible/hosts
+clear the file in colon mode
+:%d
+china.example.com
+mumbai.example.com
+america.example.com
+192.168.0.1
+india.example.com
+:wq!
+
+
+[student@master ~]$ ansible all --list-hosts
+  hosts (5):
+china.example.com
+mumbai.example.com
+america.example.com
+192.168.0.1
+india.example.com
+
+=======================================================================================
+
+Creating inventory by Groups
+----------------------------
+[student@master ~]$ sudo vim /etc/ansible/hosts
+clear the file in colon mode
+:%
+[america]
+america.example.com
+america1.example.com
+
+[china]
+china.example.com
+china2.example.com
+
+[india]
+india.example.com
+india.example.com
+:wq!
+
+Listing inventory by Groups
+------------------------
+[student@master ~]$ ansible china --list-hosts
+  hosts (2):
+    china.example.com
+    china2.example.com
+[student@master ~]$
+[student@master ~]$ ansible india --list-hosts
+  hosts (1):
+    india.example.com
+[student@master ~]$
+
+
+You can call the host by its hostname also to run a task
+[student@master ~]$ ansible america1.example.com --list-hosts
+  hosts (1):
+    america1.example.com
+
+=======================================================================================
+
+Creating inventory by Children Group concept
+----------------------------------------------
+
+Lets say you want to only task on two groups together.
+In children group - a primary is created -  and the other groups are placed under it.
+Ex) children group [primary] - this group can be created with any name
+[advertise:children]
+india
+america
+
+Note: [primary:children]
+==> group-name colon : children ==> is the syntax in squre brackets it means this is the primary gorup and  under are children}
+
+
+[student@master ~]$ sudo vim /etc/ansible/hosts
+[america]
+america.example.com
+america1.example.com
+
+[china]
+china.example.com
+china2.example.com
+
+[india]
+india.example.com
+india.example.com
+
+[advertisement:children]
+america
+india
+
+:wq!
+
+
+Listing inventory Children Groups
+------------------------------------
+Note only american and indian machines are being called:-
+[student@master ~]$ ansible advertisement --list-hosts
+  hosts (3):
+    america.example.com
+    america1.example.com
+    india.example.com
+[student@master ~]$
+
+=======================================================================================
+
+Creating inventory by IP range 172.168.0.0 (range)
+----------------------------------------------
+
+When defining range we dont define individual ips because it could create human error:-
+lets say you want to give a range from 172.168.0.1 to 172.168.0.200
+Then you give a range like ==> 172.168.0[1:200].
+The range is also name as if it is a group example [range]
+
+[student@master ~]$ sudo vim /etc/ansible/hosts
+
+[range]
+172.168.0[1:200]
+:wq!
+
+Listing inventory by IP range 172.168.0.0 (range)
+----------------------------------------------
+
+[student@master ~]$ ansible range --list-hosts
+  hosts (200):
+    172.168.01
+    172.168.02
+    172.168.03
+    172.168.04
+    172.168.05
+    172.168.06
+    172.168.07
+continued
+
+=======================================================================================
+
+Creating inventory of Ungrouped Hosts
+--------------------------------------
+Note when creating ungroups host. They always go on top. 
+If you add under the groups then ansible will think they are part of groups.
+
+[student@master ~]$ sudo vim /etc/ansible/hosts
+host1.example.com
+host2.example.com                    ==> {Example of ungrouped host}
+
+ 
+[america]
+america.example.com
+america1.example.com
+
+[china]
+china.example.com
+china2.example.com
+
+[india]
+india.example.com
+india.example.com
+
+[advertisement:children]
+america
+india
+:wq!
+
+
+Listing inventory of Ungrouped Hosts
+--------------------------------------
+[student@controlnode ansible]$ ansible ungrouped --list-hosts
+  hosts (2):
+    host1.example.com
+    host2.example.com
+
+===========================================================================
+         *********** Ansible Configuration File ************
+===========================================================================
+Ansbile config file is the main configuration file for ansible located at /etc/ansible/ansible.cfg.
+
+When an ansible related tasks are performed. It reads the ansible.cfg file first.
+
+-It tells Ansible how to behave, like:
+-Where your inventory file is
+-Which SSH key to use
+-Whether to ask for passwords
+-Timeouts, privileges, etc.
+
+==================================================================
+These are defaults parameters. There are close to 1000 parameter but we dont have to remember all those.
+
+inventory:- First parameter is Inventory/hosts. Where is you hosts file available. If the host file is available at current location.
+Then you can give current location path ./hosts. If located at another location you can give that path also.
+
+remote_user:-Then is remote use. The user which the control node use to manage, managed nodes.
+
+ask_pass = false:-  tells Ansible not to prompt for SSH passwords, assuming passwordless SSH with keys is already set up. Ansible doesn’t assume this by default, so you must set it explicitly.
+
+private_key_file:- If you have created a passwordless ssh connection with managed node through private key. Then the private key file has to be copied into the current location /etc/ansible and enter its name. The by default permission should 400
+
+host_key_checking =  false:- When making a connection through private key then these two paramets should be mentioned.(private_key_file & host_key_checking = false)
+
+When you SSH into another machine for the first time, its public key is sent to your system. You'll be prompted to confirm its authenticity by typing “yes”.
+Setting host_key_checking = false in Ansible avoids this prompt by automatically accepting the key.If host key checking is enabled (default behavior):
+
+The control node will store and verify the SSH key of each managed host in ~/.ssh/known_hosts.
+
+If the host key changes or is unknown, Ansible may fail to connect unless confirmed or updated manually
+
+-----------------------------------------------------------------------------------------------
+[student@master ansible]$ sudo vim ansible.cfg 
+[defaults]
+inventory = ./hosts
+remote_user = student
+ask_pass = false
+private_key_file = /etc/ansible/id_rsa
+host_key_checking = false
+
+:wq!
+
+----------------------------------------------------------------------------
+
+Move the private key to /etc/ansible and assign read 400 permission
+[student@master .ssh]$ sudo mv ~/.ssh/id_rsa  /etc/ansible/id_rsa
+[student@master ansible]$ ls -l
+-rw-------. 1 student student 2602 Jul 15 22:16 id_rsa
+[student@master ansible]$ chmod 400 id_rsa 
+[student@master ansible]$ ls -l
+-r--------. 1 student student 2602 Jul 15 22:16 id_rsa
+
+----------------------------------------------------------------------------
+Now clear the dummy server from hosts file by typing :%d in colon mode and add your actual servers.
+[student@master ansible]$ sudo vim hosts
+[dev]
+10.0.0.26
+10.0.0.115
+
+[test]
+serverc (i will add more vms later but sir idrees did that)
+serverd
+
+----------------------------------------------------------------------
+
+Our hosts file and ansible.cfg files are now ready.
+
+We will now test our architecture
+
+We will test by running ad hoc commads.
+
+Ad hoc commands in Ansible are one-liner commands you run in the terminal to do quick tasks on remote machines — without writing a playbook.
+
+===================================================================================
+Testing the Architecture by running  our first Ad hoc commands.
+
+ansible all = to call all hosts -m = module, meaning small piece of code that are used for specific task, ping is the module.
+[student@master ansible]$ ansible all -m ping
+10.0.0.26 | SUCCESS => {
+    "ansible_facts": {
+        "discovered_interpreter_python": "/usr/bin/python3"
+    },
+    "changed": false,
+    "ping": "pong"
+}
+10.0.0.115 | SUCCESS => {
+    "ansible_facts": {
+        "discovered_interpreter_python": "/usr/bin/python3"
+    },
+    "changed": false,
+    "ping": "pong"
+}
+
+Now your complete architecture is ready.
+Now your system is ready to do other ansible related tasks.
+=========================================================================
+
+============================================
+Commands to remember
+=============================================
+listing all hosts               =   ansible all --list-hosts
+listing hosts by hostname       =   ansible america1.example.com --list-hosts
+listing hosts by group name     =   ansible india --list-hosts
+listing hosts by children group =   ansible advertisement --list-hosts
+listing hosts by range of ip    =   ansible range --list-hosts
+listing hosts by ungrouped      =   ansible ungrouped --list-hosts
+
+
+

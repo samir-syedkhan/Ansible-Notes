@@ -1,0 +1,772 @@
+============================================================================================
+Agenda:-
+---------
+Roles and System Roles
+Collections 
+Ansible Navigator Tool
+
+=====================================================================================
+NEW TOPIC		**** WHAT IS ROLE ****
+=====================================================================================
+
+Role is a directory in which we store our project in well structured manner.
+
+In one role you will find multiples files and directories in which you will inform about your project.
+
+--------------------------------------------------------------------------------------
+
+Example Of Projects:-
+------------------------
+User Administration  => playbook, host_vars(ext var file), vault(sensitive data), etc.
+
+httpd  => playbook, jinja2 template, handlers 
+
+mariadb => playbook, host_vars(ext var file), vault(sensitive data), etc
+
+dns  
+
+strorage manage
+
+LVM
+
+=====================================================================================
+CREATING ROLES DIRECTORY THEN CREATING ROLES USING ANSIBLE-GALAXY COMMAND
+=====================================================================================
+
+[student@master ansible]$ mkdir roles
+[student@master ansible]$ 
+student@master ansible]$ cd roles
+[student@master roles]$ ls
+
+
+CREATING ROLE NAME "USER"
+ANSIBLE-GALAXY COMMAND IS USED FOR ANSIBLE ROLES & ANSIBLE COLLECTIONS RELATED TASKS
+INIT COMMAND MEANS INITIALIZE/CREATE
+
+[student@master roles]$ ansible-galaxy role init user
+- Role user was created successfully
+
+
+[student@master roles]$ ls
+user
+[student@master roles]$ 
+
+
+=====================================================================================
+STRUCTURE OF NEW "USER" ROLE
+=====================================================================================
+When a role is created. Some predefined directories are also created.
+
+[student@master roles]$ ls
+user
+[student@master roles]$ tree user
+user
+├── defaults
+│   └── main.yml
+├── files
+├── handlers
+│   └── main.yml
+├── meta
+│   └── main.yml
+├── README.md
+├── tasks
+│   └── main.yml
+├── templates
+├── tests
+│   ├── inventory
+│   └── test.yml
+└── vars
+    └── main.yml
+
+8 directories, 8 files
+[student@master roles]$ 
+
+
+=====================================================================================
+EXPLANATION OF STRUCTURE OF ROLE
+=====================================================================================
+
+
+README.md :> is used to provide you info releated about the role.
+Lets say you have created a role and another use needs to see what work is in this role. 
+He will read README.md.
+
+
+
+Defaults :> defaults dir is where variables value (low in precedence) are specified in the the "main.yml" file.
+
+
+
+Main.yml :> is available in defaults dir, handlers dir, meta dir and vars dir because this is the main file this is where you write data.
+
+
+Files :> Any additional supported material related to the project.
+
+
+Handlers :> Any handlers tasks.
+
+
+Meta :> Information about your role but in yaml language. 
+It is same as README.md 
+
+
+Tasks :> projects tasks (modules).
+
+
+Templates :> Store the jinja2 template.
+
+
+Tests :> Test or dry run our role, like testing playbook with syntax-check.We use tests dir to test our role that it does not have any problem. Thats why inventory and test.yml file is given to test (not used in production).
+
+
+Vars :> Variable values are also stored here (high in precedence).
+Normally variable are created in defaults directory so its becomes your base variables.
+If you want change the values of variable or over-power their values you dont make the change/remove in the defaults directory because those are your base variable.
+You make the change/add in vars directory instead.
+
+
+
+Note: Hosts_Vars and Group_Vars are created from where you run the roles.
+
+
+
+=====================================================================================
+CREATING A (NORMAL TASK)  TO CREATE USER AND GROUP
+=====================================================================================
+Playbooks are created in tasks dir eg) tasks/main.yml
+And now we only specify tasks directly. We dont specify hosts.
+
+
+[student@master roles]$ cd user
+[student@master user]$ pwd
+/home/student/ansible/roles/user
+[student@master user]$ ls
+defaults  files  handlers  meta  README.md  tasks  templates  tests  vars
+[student@master user]$ 
+
+
+
+
+[student@master user]$ vim tasks/main.yml 
+---
+ - name: adding group marketing
+   ansible.builtin.group:
+     name: marketing
+     state: present
+       
+ - name: adding rajbahadur user in marketing group
+   ansible.builtin.user:
+     name: rajbahadur
+     groups: marketing
+     uid: '3001'  
+     state: present
+       
+   :wq!
+
+
+=====================================================================================
+CREATING A (VARIABLES TASK) TO CREATE USER AND GROUP  
+=====================================================================================
+[student@master user]$ pwd
+/home/student/ansible/roles/user
+
+
+[student@master user]$ vim tasks/main.yml
+---
+ - name: adding group marketing
+   ansible.builtin.group:
+     name: "{{ group_name }}"
+     state: present
+
+ - name: adding rajbahadur user in marketing group
+   ansible.builtin.user:
+     name: "{{ user_name }}"
+     groups: "{{ group_name }}"
+     uid: '3001'
+     state: present
+   notify: create on testing directory if user get in the system
+                                                       
+
+:wq!
+
+
+=====================================================================================
+SPECIFYING VARIABLES IN DEFAULTS/MAIN.YML FILE
+=====================================================================================
+
+
+[student@master user]$ vim defaults/main.yml 
+---
+group_name: marketing
+user_name: rajbahadur
+
+:wq!   
+
+=====================================================================================
+ADDING ROLE INFO IN README.MD FILE
+=====================================================================================
+ 
+[student@master user]$ vim README.md 
+Role Name
+=========
+
+This  role will manage user and group of your linux os.
+
+Requirements
+------------
+
+This role will only be used on OS linux not  than then this OS your modules will cause problem.
+
+Role Variables
+--------------
+
+user_name => you can add which user to create in your system
+group_name => you can change the gorupname which you want in your system.
+
+:wq!
+
+
+=====================================================================================
+UPDATING ANSIBLE.CFG FILE WITH ROLES PATH
+=====================================================================================
+
+[student@master user]$ pwd
+/home/student/ansible/roles/user
+[student@master user]$ 
+[student@master user]$ cd ../..
+[student@master ansible]$ vim ansible.cfg 
+[student@master ansible]$
+
+[defaults]
+inventory = ./hosts
+remote_user = student
+roles_path = ./roles   <============= {we added this line}
+
+:wq!
+
+=====================================================================================
+UPDATING MANAGED HOST INFO TO RUN THE TASK
+=====================================================================================
+up till now in our role we have not mention the host related info.
+become? related info
+
+
+[student@master ansible]$ vim roles-play.yml
+[student@master ansible]$ 
+
+---
+ - name: using role user in my playbook
+   hosts: servera
+   become: true
+   roles:
+     - name: user
+
+=====================================================================================
+RUNNING OUR PLAYBOOK ROLES-PLAY.YML
+=====================================================================================
+
+[student@master ansible]$ ansible-playbook roles-play.yml 
+
+PLAY [using role user in my playbook] *******************************************************************
+
+TASK [Gathering Facts] **********************************************************************************
+ok: [servera]
+
+TASK [user : adding group marketing] ********************************************************************
+changed: [servera]
+
+TASK [user : adding rajbahadur user in marketing group] *************************************************
+changed: [servera]
+
+RUNNING HANDLER [user : create on testing directory if user get in the system] **************************
+changed: [servera]
+
+PLAY RECAP **********************************************************************************************
+servera                    : ok=4    changed=3    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+
+[student@master ansible]$ 
+
+=====================================================================================
+ADHOC VERIFYING OUR PLAYBOOK ROLES-PLAY.YML
+=====================================================================================
+
+[student@master ansible]$ ansible servera -m shell -a "id rajbahadur"
+servera | CHANGED | rc=0 >>
+uid=3001(rajbahadur) gid=3001(rajbahadur) groups=3001(rajbahadur),1028(marketing)
+[student@master ansible]$ 
+
+[student@master ansible]$ ansible servera -m shell -a "tail -2 /etc/group"
+servera | CHANGED | rc=0 >>
+marketing:x:1028:rajbahadur
+rajbahadur:x:3001:
+[student@master ansible]$ ansible servera -m shell -a "tail -1 /etc/passwd"
+servera | CHANGED | rc=0 >>
+rajbahadur:x:3001:3001::/home/rajbahadur:/bin/bash
+
+
+Lastly the file has also been created with the permissions and the user and group ownership as we have configured.
+[student@master ansible]$ ansible servera -m shell -a "ls -ld /testing"
+servera | CHANGED | rc=0 >>
+dr-xr-xrwx. 2 root student 6 Aug 13 02:33 /testing
+[student@master ansible]$ 
+
+
+
+=====================================================================================
+NEW TOPIC		**** WHAT IS SYSTEM-ROLES ****
+=====================================================================================
+
+System roles are readymade roles used to managed different services in managed host system.
+System Roles to manage services like ssh, time sync, selinux etc
+
+yum isntall rhel-system-roles -y 
+The system roles are available in 
+[student@master user]$ cd /usr/share/ansible/roles/
+[student@master roles]$ ls
+linux-system-roles.ad_integration   rhel-system-roles.ad_integration
+linux-system-roles.bootloader       rhel-system-roles.bootloader
+linux-system-roles.certificate      rhel-system-roles.certificate
+linux-system-roles.cockpit          rhel-system-roles.coc
+
+
+You will find Rhel System Roles to manage different services created by ansible developer.
+
+[student@master roles]$ cd rhel-system-roles.timesync
+
+
+
+
+=====================================================================================
+EACH SYSTEM-ROLE STRUCTURE HAS SIMILAR STRUCTURE AS NORMAL ROLES 
+WITH SOME EXTRA FILES AND DIR
+=====================================================================================
+
+[student@master rhel-system-roles.timesync]$ ls
+ansible_pytest_extra_requirements.txt  pylintrc
+CHANGELOG.md                           pytest_extra_requirements.txt
+contributing.md                        README-ansible.md
+COPYING                                README.html
+custom_requirements.txt                README.md
+defaults                               README-ostree.md
+handlers                               tasks
+library                                templates
+meta                                   tests
+molecule_extra_requirements.txt        tox.ini
+pylint_extra_requirements.txt          vars
+[student@master rhel-system-roles.timesync]$ 
+
+
+
+
+=====================================================================================
+GOING OVER DIFFERENT FILES FROM THE SYSTEM ROLE FILE STRUCTURE
+=====================================================================================
+[student@master rhel-system-roles.timesync]$ cat README.md
+You will see the Description -- That the role is created to manage NTP service.
+
+If you scroll down you will see some variable created for this role with their key-value. You can change these values.
+
+
+If you scroll down all the way you will see an example of NTP Playbook
+A playbook example to see  more
+
+
+Copy the playbook from start:
+------------------------------
+- name: Manage with custom advanced settings
+  hosts: targets
+  vars:
+    timesync_ntp_servers:
+      - hostname: foo.example.com
+      - hostname: bar.example.com
+      - hostname: baz.example.com
+    timesync_chrony_custom_settings:
+      - "logdir /var/log/chrony"
+      - "log measurements statistics tracking"
+  roles:
+    - rhel-system-roles.timesync
+
+
+
+
+
+=====================================================================================
+CREATING A SYSTEM-ROLE PLAYBOOK CALLED TIMESYNC.YML & VERIFY RESULTS	
+=====================================================================================
+
+[student@master rhel-system-roles.timesync]$ cat README.md
+
+[student@master rhel-system-roles.timesync]$ cd 
+[student@master ~]$ cd ansible/
+[student@master ansible]$ vim timesync.yml    ==> {paste the playbook here & modify it accordingly}
+
+---
+ - name: Manage with custom advanced settings
+   hosts: servera serverb
+   vars:
+     timesync_ntp_servers:
+       - hostname: 192.168.0.100   #<=={dummy ip}
+         iburst: true
+   roles:
+       - rhel-system-roles.timesync
+
+
+=====================================================================================
+TASKS - EXAMMINING TASKS DIRECTORY TO SEE MORE PREDEFINED TASKS RELATED TO TIME SYNC
+=====================================================================================
+[student@master rhel-system-roles.timesync]$ vim tasks/main.yml 
+
+Scroll through the playbook and you will see 
+A long list of tasks you can run related time sync ntp.
+You will never have to create tasks.
+
+
+
+=====================================================================================
+UPDATE ANSIBLE.CFG FILE WITH THE ROLE_PATH OF SYSTEM ROLES		
+====================================================================================
+Remember just like you update the ansible.cfg file with the role_path of your normal roles.
+
+You also need to update the role_path with the system-roles path. If you dont you will not be able to run the playbooks
+
+[student@master ansible]$ pwd
+/home/student/ansible
+[student@master ansible]$ vim ansible.cfg 
+[defaults]
+inventory = ./hosts
+remote_user = student
+roles_path = ./roles:/usr/share/ansible/roles/ #===> {with: you can add more paths}
+
+
+
+=====================================================================================
+RUNNING SYSTEM-ROLE PLAYBOOK CALLED TIMESYNC.YML 
+=====================================================================================
+[student@master ansible]$ ansible-playbook timesync.yml 
+
+
+Note when you ran the playbook it was very long because from all those task that were mentioned in /usr/share/ansible/roles/rhel-system-roles.timesync/tasks/main.yml 
+
+
+
+=====================================================================================
+VERIFYING  SYSTEM-ROLE PLAYBOOK CALLED TIMESYNC.YML 
+=====================================================================================
+
+Note the dummy ip is configured on your ntp config file
+
+[student@master ansible]$ ansible all -m shell -a "head /etc/chrony.conf"
+serverb | CHANGED | rc=0 >>
+#
+# Ansible managed
+#
+# system_role:timesync
+
+
+server 192.168.0.100 iburst
+
+# Allow the system clock to be stepped in the first three updates.
+makestep 1.0 3
+
+
+=====================================================================================
+NEW TOPIC 		**** COLLECTIONS ****
+=====================================================================================
+What is collection?
+
+Collection is a group of 4 components.
+1- module
+2- dependency
+3- plugin
+4- roles
+
+
+A default "ansible.builtin" collection is also installed in your system when ansibe package is installed ==>   
+[student@master ~]$ ansible-doc -t module -l
+
+Naming convention of Collection => namespace.collection-name.module
+
+
+galaxy.ansible.com  => is a community website where all the developer or member of opensource have created a user id / namespace (each namespace is a user id) these users have share their collections on galaxy.ansible.
+
+If you search ansible under collection you will see official ansible collections
+
+
+=====================================================================================
+CREATING FIREWALLD.YML PLAYBOOK
+=====================================================================================
+[student@master ansible]$ vim firewalld.yml
+
+---
+ - name: managing firewall  with this playbook
+   hosts: servera
+   tasks:
+     - name: install firwalld module
+       yum:
+         name: firewalld
+         state: present
+
+     - name: starting the firewalld service
+       service:
+         name: firewalld
+         state: started
+         enabled: yes
+
+     - name: allowing http service in firwalld
+       firewalld:
+         service: http
+         state: enabled
+         permanent: yes  # to add permanently
+         immediate: yes  # to add immidiately
+
+           # note the modules names are not written with their collections
+
+:wq!
+
+
+=====================================================================================
+(ERROR WILL OCCUR)    RUNNING FIREWALLD.YML PLAYBOOK
+=====================================================================================
+
+The error below will indiate either:
+The firealld module is missing ( which it is missing)
+Indentation error
+Spelling
+
+
+[student@master ansible]$ vim firewalld.yml
+[student@master ansible]$ ansible-playbook firewalld.yml 
+ERROR! couldn't resolve module/action 'firewalld'. This often indicates a misspelling, missing collection, or incorrect module path.
+
+The error appears to be in '/home/student/ansible/firewalld.yml': line 16, column 8, but may
+be elsewhere in the file depending on the exact syntax problem.
+
+The offending line appears to be:
+
+
+     - name: allowing http service in firwalld
+       ^ here
+[student@master ansible]$ 
+
+
+
+Seems like there is a indentation error  => which we will fix
+
+But moreover there is a "missing firewalld collection" in the playbook.
+
+Therfore we have to install the missing collection
+
+=====================================================================================
+TROUBLESHOOTING --- SEARCHING FOR FIREWALLD COLLECTION ON GOOGLE AND INSTALLING
+=====================================================================================
+search on google ==> firewalld module is not present
+
+It will show some results - one we found from "ansible documents" 
+The collection is called ==> ansbile.posix.firewalld
+
+----------		----------		----------
+
+First we will check if our machine has ansbile.posix.firewalld collection using ansible-galax command
+ansible-galaxy command is used for ansible roles & ansible collections related tasks
+
+
+[student@master ansible]$ ansible-galaxy collection list
+
+# /usr/share/ansible/collections/ansible_collections
+Collection               Version
+------------------------ -------
+redhat.rhel_system_roles 1.23.0 
+[student@master ansible]$ # ==> {{ not avaialble }}
+
+
+
+
+=====================================================================================
+INSTALLING ANSIBLE.POSIX COLLECTION USING ANSIBLE-GALAXY
+=====================================================================================
+Ansible-galaxy command is used for ansible roles & ansible collections related tasks
+
+[student@master ~]$ ansible-galaxy collection install ansible.posix
+
+
+
+-------------------------------------------
+Ansible Posix callection is now isntalled
+-------------------------------------------
+[student@master ~]$ ansible-galaxy collection list
+
+# /usr/share/ansible/collections/ansible_collections
+Collection               Version
+----------               -------
+redhat.rhel_system_roles 1.23.0 
+
+# /home/student/.ansible/collections/ansible_collections
+Collection    Version
+----------    -------
+ansible.posix 2.1.0  
+
+
+------------------------
+Checking firwealld manual
+------------------------
+[student@master ~]$ ansible-doc firewalld | less
+is avaialble yes
+
+
+
+=====================================================================================
+(SUCCESSFULLY)    RUNNING FIREWALLD.YML PLAYBOOK
+=====================================================================================
+
+Makesure the spellings are correct in the playbook.
+I had immediate spelt wrong in the playbook.
+[student@master ansible]$ ansible-playbook firewalld.yml 
+[WARNING]: Collection ansible.posix does not support Ansible version 2.14.14
+
+PLAY [managing firewall  with this playbook] ********************************************************************************************************
+
+TASK [Gathering Facts] ******************************************************************************************************************************
+ok: [servera]
+
+TASK [install firwalld module] **********************************************************************************************************************
+ok: [servera]
+
+TASK [starting the firewalld service] ***************************************************************************************************************
+ok: [servera]
+
+TASK [allowing http service in firwalld] ************************************************************************************************************
+changed: [servera]
+
+PLAY RECAP ******************************************************************************************************************************************
+servera                    : ok=4    changed=1    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+
+[student@master ansible]$ 
+
+
+=====================================================================================
+VERIFYING FIREWALLD.YML PLAYBOOK WITH ADHOC COMMAND
+=====================================================================================
+
+[student@master ansible]$ ansible servera -m shell -a "firewall-cmd --list-services"
+servera | CHANGED | rc=0 >>
+cockpit dhcpv6-client http ssh
+[student@master ansible]$ 
+
+
+
+
+=====================================================================================
+NEW TOPIC 		**** ANSIBLE-NAVIGATOR ****
+=================================================================================
+
+What is Ansible Navigator?
+It is an Ansible tool based on podman containerization technology.
+
+Ansible was developed in 2012 by Michael Dehan.
+But now Ansible is acquired by Redhat.
+Podman is a containerization technology like dockers developed by redhat
+Ansible Navigator is a combination of "Ansible and Podman".
+
+
+Its a podman image consists of (ansible-core package, basic configurations used by ansible , python, collections).
+The image is called ==> ee-supported-rhel8:latest
+In Ansible this image is called "Execution Environment Image (eei)" meaning it is basically a runtime space(a place) where a program, application, or automation task runs.
+
+ansible-navigator is the command used to create the container from the image to run playbooks..
+
+When you run the command       ==> ansible-navigator run playbook.yml 
+Ansible Navigator checks the EE image.
+Creates Cotainer
+Runs Ansible 
+Executes Playbook
+Stops Container
+So it creates a container on the spot then runs ansible to execute play and stops/deletes the container.
+
+
+==========================================================================
+HOW TO PULL THE IMAGE
+==========================================================================
+
+[student@master ansible]$ podman image ls
+[student@master ansible]$ podman login aap.lab.example.com
+username:admin
+password:
+
+[student@master ansible]$ podman image pull 
+
+[student@master ansible]$ podman image ls    ==> {AN IMAGE WILL SHOW}
+
+
+==========================================================================
+HOW TO RUN PLAYBOOK FROM ANSIBLE-NAVIGATOR USING CONTAINER
+==========================================================================
+
+ansible-navigator ==> is a tool
+run ==> is option to run playbook
+--eei ==> to specify which image we want to run the playbook with (copy/paste the image)
+-m stdout ==> standard output mode meaning when ansible-navigator run shows its output on the terminal
+
+
+[student@master ansible]$ ansible-navigator run firewalld.yml --eei aap.lab.example.com/ee-supported-rhel8:latest -m stdout
+
+
+==========================================================================
+REMOVING ANSIBLE POSIX - ARTIFACT FILES - TESTING ANSIBLE-PLAYBOOK VS NAVIGATOR
+==========================================================================
+
+Removing ansible.posix
+-------------------------
+[student@master ansible]$ ansible-galaxy collection list
+ansible.posix 2.1.0  
+it will show ansible.posix will in  ==> /home/student/.ansible/collections/ansbile_collections
+
+[student@master ansible]$ cd /home/student/.ansible/collections/ansbile_collections
+
+[student@master ansbile_collections]$ rm -rvf .
+
+
+
+Artifact files:
+-------------------
+[student@master ansbile_collections]$ cd ansible 
+
+[student@master ansible]$ ls 
+you will see firwalld-artifact.json file. This artifact file is created when you use ansible-navigator to execute playbook
+
+
+
+Testing ansible-playbook vs ansible-navigator
+-----------------------------------------------
+Q) After removing the ansible.posix 2.1.0 - would we able run firwalld.yml playbook using ansible-playbook?
+A) No - not with ansible-plabook
+But with ==> ansible-navigator yes because it will use the image to create container again.
+
+==========================================================================
+RUNNING ANSIBLE PLAYBOOKS IN EPHEMERAL EXECUTION ENVIRONMENT CONTAINERS
+==========================================================================
+open new window 
+[student@master ansible]$ ctrl+shift+n
+
+
+Window 1 = > list all running containers
+[student@master ansible]$ podman container ls
+no container should be running -- until you run the command below
+
+Window 2 ==> run the ansible-navigator image
+[student@master ansible]$ ansible-navigator run firewalld.yml --eei aap.lab.example.com/ee-supported-rhel8:latest -m stdout
+
+
+Window 1 = > list all running containers
+[student@master ansible]$ podman container ls
+will show a container run from the image - once the playbook wil finish executing the  container will be cleared
+
+
+
+
+
+
+
+
+
+
+

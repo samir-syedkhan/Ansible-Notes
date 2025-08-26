@@ -1,0 +1,458 @@
+Day-6-Variables
+==================================
+
+What is variables?
+What are the correct naming of variables?
+Whwere can we mention the value of variables?
+Register keyword in playbook
+Array in anisble
+
+==================================================
+
+What is variables?
+--------------------------
+Variable is like a container in which we can store the value.
+Likewise we can use the variable value and call it multiple times in our playbook or script.
+
+ex) We have created a playbook:-
+In which we will create a webserver.
+To create the webserver we need to:
+
+install the http
+
+service start http
+
+change port 80
+
+create index.html
+
+make changes in /etc/httpd/conf/httpd.conf
+
+server start http again.
+
+(This is the setup for your httpd playbook)
+
+-----------------------------------------------------
+
+Now, if user john wants to create the same playbook but use nginx instead,
+which has the same setup (only replacing httpd with nginx),
+we can use a variable instead of writing the package name directly.
+
+---------------------------------------------------------------------
+
+Instead of using a static value in the playbook,
+we can define a variable.
+
+Example:
+We can create a variable called web_package and give it the value httpd:
+web_package=httpd
+
+Then, in the playbook, wherever we use web_package,
+it will be replaced with the value httpd.
+
+Then later, if we want to use nginx instead of httpd,
+we just change the value of web_package to nginx,
+and the rest of the playbook stays the same.
+Next time if you need to use this same playbook to install nginx.
+All you need to do is change the value of the variable to nginx only once and it will replace its value nginx 
+-------------------------------------------------------
+VARIABLE KEY PAIR VALUE
+------------------------------------
+Variable uses key=value pair
+where key is web_package - and the value is httpd
+
+A variable value is dynamic
+means it can be changed again.
+
+
+
+----------------------------------------------------
+CORRECT VARIABLE NAMING
+---------------------------------------------------------
+01_username ==> cannot start with numberic value ==> instead use ==> user01_name 
+
+user@ or* or&name ==> cannot give special chracter in between ==> instead use underscore ==> user_name 
+
+user name  ==> cannot user space in between because it will consider two variable ==> instead use underscore ==> user_name
+
+----------------------------------------------------
+WHERE CAN WE DEFINE VARIABLE VALUE?
+---------------------------------------------------------
+1 - Play              -> {using vars}
+
+2 - Command line      -> {using -e}
+
+** Command line variable takes affect over playbook variable
+
+3 - External File    -> {using vars_files in playbook with file path}
+
+4 - Invetory File     -> {using inventory servers or Inventory groups}
+
+5 - ansible.cfg
+
+6 - host_vars and group_vars directories (special directories)
+
+** In host_vars, you can mention inventory-host specific variables.
+** In group_vars, you can mention inventory-groups specific variables.
+
+Example:
+Suppose you have one control node and three managed hosts.
+You have created one playbook. In your playbook, you want to create a user.
+You have defined a variable called user01.
+
+We want that when this user is created on servera, the username should be servera.
+On serverb, the user should be created as serverb, and so on for serverc.
+
+
+-------------------------------------------------------------
+ANSIBLE VARIABLE PRECEDENCE (HIGH TO LOW)
+----------------------------------------------------------
+1 - Command line
+2 - ansible.cfg
+3 - Play
+4 - External File
+5 - Invetory File
+6 - Group_vars
+7 - Host_vars
+
+Best practice to use host_vars or external files
+
+
+
+
+----------------------------------------------------------
+  ****** Creating Our First Variable Playbook *******
+---------------------------------------------------------
+[student@master ansible]$ vim variable-play.yml
+---
+ - name: Using variable first time in my playbook
+   hosts: servera
+   tasks:
+     - name: creating a tester group
+       ansible.builtin.group:
+          name: tester
+          state: present
+
+     - name: creating a vijay user
+       ansible.builtin.user:
+          name: vijay
+          groups: tester
+          state: present
+
+**** DONT SAVE THE PLAYBOOK YET
+
+
+
+Notice that the group name tester is mentioned twice in the playbook:
+
+First, when creating the group
+
+Then, when adding the user to that group
+
+This can be replaced with a variable, especially if later we want to create a different group and user.
+Using a variable makes it easier to update the playbook—just change the variable value instead of editing in multiple places.
+
+
+We will replace the group name tester with a variable "{{ group_name }}" & we will replace the user name with a variable "{{ user_name }}"
+
+---
+ - name: Using variable first time in my playbook
+   hosts: servera
+   tasks:
+     - name: creating a tester group
+       ansible.builtin.group:
+          name: "{{ group_name }}"
+          state: present
+
+     - name: creating a vijay user
+       ansible.builtin.user:
+          name: "{{ user_name }}"
+          groups: "{{ group_name }}"
+          state: present
+
+:wq!
+----------------------------------------------------------------
+
+Executing Playbook to see the error
+-------------------------------------
+Note it will show an undefined variable:-
+
+[student@master ansible]$ ansible-playbook variable-play.yml 
+
+PLAY [Using variable first time in my playbook] **************************************************************
+
+TASK [Gathering Facts] ***************************************************************************************
+ok: [servera]
+
+TASK [creating a tester group] *******************************************************************************
+fatal: [servera]: FAILED! => {"msg": "The task includes an option with an undefined variable. The error was: 'group_name' is undefined. 'group_name' is undefined\n\nThe error appears to be in '/home/student/ansible/variable-play.yml': line 5, column 8, but may\nbe elsewhere in the file depending on the exact syntax problem.\n\nThe offending line appears to be:\n\n   tasks:\n     - name: creating a tester group\n       ^ here\n"}
+
+PLAY RECAP ***************************************************************************************************
+servera                    : ok=1    changed=0    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0   
+
+-------------------------------------------------------
+Creating variables in the play
+----------------------------------------------
+
+[student@master ansible]$ vim variable-play.yml
+---
+ - name: Using variable first time in my playbook
+   hosts: servera
+   vars:
+     - group_name: tester
+     - user_name: vijay
+   tasks:
+     - name: creating a tester group
+       ansible.builtin.group:
+          name: "{{ group_name }}"
+          state: present
+
+     - name: creating a vijay user
+       ansible.builtin.user:
+          name: "{{ user_name }}"
+          groups: "{{ group_name }}"
+          state: present
+
+:wq!
+
+-----------------------------------------------------------
+Creating variables in the Command line
+-------------------------------------------------------
+When adding variable from command you can use equalsto= in key=value pair:-
+
+[student@master ansible]$ ansible-playbook variable-play.yml -e group_name=devops
+
+
+PLAY [Using variable first time in my playbook] **************************************************************
+
+TASK [Gathering Facts] ***************************************************************************************
+ok: [servera]
+
+TASK [creating a tester group] *******************************************************************************
+changed: [servera]
+
+TASK [creating a vijay user] *********************************************************************************
+changed: [servera]
+
+PLAY RECAP ***************************************************************************************************
+servera                    : ok=3    changed=2    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0  
+
+
+**Note:- New group is created with Devops name
+If previous group was there the output would ve been green.
+Note command line variable takes affect over playbook
+
+----------------------------------------------------------------
+Testing playbook Variable created
+---------------------------------------------------
+[student@master ansible]$ ansible servera -m shell -a "id vijay"
+servera | CHANGED | rc=0 >>
+uid=1003(vijay) gid=1006(vijay) groups=1006(vijay),1005(devops)
+
+
+
+
+
+-----------------------------------------------------------
+Creating variables in the External file 
+-------------------------------------------------------
+
+Removing the old variable key:pair value; and adding the var file path:
+-----------------------------------------------------------
+
+
+[student@master ansible]$ vim variable-play.yml
+
+---
+ - name: Using variable first time in my playbook
+   hosts: servera
+   vars_files:
+     - var-values.yml 		==> {or define the file path}
+   tasks:
+     - name: creating a tester group
+       ansible.builtin.group:
+          name: "{{ group_name }}"
+          state: present
+
+     - name: creating a vijay user
+       ansible.builtin.user:
+          name: "{{ user_name }}"
+          groups: "{{ group_name }}"
+          state: present
+
+:wq!
+
+
+-------------------------------------------------------------
+Creating A External Variable Files:-
+
+
+
+[student@master ansible]$ vim var-values.yml
+---
+group_name: developing
+user_name: judge
+
+:wq!
+
+
+
+[student@master ansible]$ ansible-playbook variable-play.yml
+
+PLAY [Using variable first time in my playbook] **************************************************************
+
+TASK [Gathering Facts] ***************************************************************************************
+ok: [servera]
+
+TASK [creating a tester group] *******************************************************************************
+changed: [servera]
+
+TASK [creating a vijay user] *********************************************************************************
+changed: [servera]
+
+PLAY RECAP ***************************************************************************************************
+servera                    : ok=3    changed=2    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+
+[student@master ansible]$ 
+
+-----------------------------------------------------------
+Testing variables in the External file 
+-------------------------------------------------------
+
+[student@master ansible]$ ansible servera -m shell -a "id judge"
+servera | CHANGED | rc=0 >>
+uid=1004(judge) gid=1008(judge) groups=1008(judge),1007(developing)
+[student@master ansible]$ 
+
+
+
+-----------------------------------------------------------
+Creating variables in the Inventory file 
+-------------------------------------------------------
+**Note we never mention the variable value in Inventory file because its a sensitive file**
+
+[student@master ansible]$ vim hosts 
+[dev]
+servera  group_name=developing
+serverb  group_name=testing
+
+group_name=devops
+
+:q!   DONT SAVE
+
+
+
+-----------------------------------------------------------
+Creating variables in the ansible.cfg file 
+-------------------------------------------------------
+**Note we never mention the variable value in ansible.cfg file because its a sensitive file**
+
+[student@master ansible]$ vim ansible.cfg 
+[defaults]
+inventory = ./hosts
+remote_user = student
+ask_pass = false
+private_key_file = /etc/ansible/id_rsa
+host_key_checking = false
+
+group_name=developing
+
+[privilege_escalation]
+become = true
+become_method = sudo
+become_user = root
+become_ask_pass = false  
+
+:q!   DONT SAVE
+
+
+-----------------------------------------------------------
+Creating variables in the host_vars and directory 
+-------------------------------------------------------
+
+[student@master ansible]$ vim different-user.yml
+---
+ - name: creating user for each host
+   hosts: all
+   tasks: 
+     - name: creating different users on different hosts
+       ansible.builtin.user: 
+          name: "{{ user01 }}"
+          state: present
+:wq!
+
+
+[student@master ansible]$ cat hosts
+see the names of the hosts, servera and serverb
+we will create files in host_vars with these servers name
+
+[student@master ansible]$ mkdir host_vars
+
+[student@master ansible]$ vim host_vars/servera
+user01: servera
+:wq!
+
+[student@master ansible]$ vim host_vars/serverb
+user01: serverb
+:wq!
+
+[student@master ansible]$ vim host_vars/serverc
+user01: serverc
+:wq!
+
+[student@master ansible]$ ls host_vars
+
+[student@master ansible]$ ansible-playbook different-user.yml 
+PLAYBOOK WORKED
+
+-----------------------------------------------------------
+Testing variables in the host_vars directory 
+-------------------------------------------------------
+
+Only servera will show that the user is created, while the rest will show errors because we are looking for user servera on all the servers:
+
+[student@master ansible]$ ansible all -m shell -a "id servera"
+serverb | FAILED | rc=1 >>
+id: ‘servera’: no such usernon-zero return code
+servera | CHANGED | rc=0 >>
+uid=1005(servera) gid=1009(servera) groups=1009(servera)
+ervera)
+
+
+[student@master ansible]$ ansible all -m shell -a "tail -n1 /etc/passwd"
+serverb | CHANGED | rc=0 >>
+serverb:x:1004:1005::/home/serverb:/bin/bash
+servera | CHANGED | rc=0 >>
+servera:x:1005:1009::/home/servera:/bin/bash
+[student@master ansible]$ 
+
+
+-----------------------------------------------------------
+Creating variables in the group_vars directory 
+-------------------------------------------------------
+[student@master ansible]$ mkdir group_vars
+
+[student@master ansible]$ cat hosts
+
+[dev]
+servera
+serverb
+
+
+For group_vars, the file names should match the group names defined in the inventory file. Example liek the [dev]
+[student@master ansible]$ vim group_vars/dev
+
+------------------
+END OF DAY-6
+---------------------
+
+
+
+
+
+
+
+
+
+
+

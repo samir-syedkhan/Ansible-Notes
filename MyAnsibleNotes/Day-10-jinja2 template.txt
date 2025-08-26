@@ -1,0 +1,198 @@
+============================================================================================
+Agenda:-
+---------
+Jinja2 tempplate
+
+=====================================================================================
+
+What is Template?
+
+Lets say we have a playbook that installs httpd on 3 managed nodes.
+But we want to manage the change in configuration so that the httpd server runs on different port 80 82 443 etc.
+
+
+This way Instead of  creating whole new playbook for each server we make the change on the servers config file.
+In this case our configuration file stays the same only the value we change.
+
+
+
+How it works we create a external host_vars file where we mention servers eg) servera serverb serverc and the variable key-value eg) servera port_number:80
+
+
+In a normal file if you mention a (variable or a fact the value) it does not change.
+Normal linux files does not support facts and variable in it so that is the reason we use jinja2 template because it supports variable, facts, loops, comments.
+
+
+-------------------------------------------------------------
+CREATING A TESTING.TXT FILE TO SPECIFY HOST-VALUES
+-------------------------------------------------------------
+
+[student@controlnode ansible]$ vim testing.txt
+This machine hostname is "{{ ansible_facts.hostname }}"
+This machine ip address is "{{ ansible_facts.default_ipv4.address }}"
+
+
+--------------------------------------------------------------------
+CREATING COPY.YML PLAYBOOK TO COPY THE TESTING.TXT FILE TO SERVERA & SERVERB
+---------------------------------------------------------------------
+
+[student@controlnode ansible]$ vim copy.yml
+--- 
+ - name: copying the file to managed host machines
+   hosts: all
+   tasks: 
+     - name: copying texting.txt to /tmp
+       ansible.builtin.copy:
+         src: testing.txt
+         dest: /tmp/testing.txt 
+:wq!
+
+------------------------------------------------
+RUNNING COPY.YML PLAYBOOK & VERIFYING RESULTS
+------------------------------------------------
+Verify if the file copy as is.
+Or there are any changes in the file on servera & serverb after copying.
+The file copied as is.
+
+---------------
+
+[student@master ansible]$ ansible-playbook copy.yml 
+
+
+[student@master ansible]$ ansible all -m shell -a "cat /tmp/testing.txt"
+servera | CHANGED | rc=0 >>
+This machine hostname is "{{ ansible_facts.hostname }}"
+This machine ip address is "{{ ansible_facts.default_ipv4.address }}"
+serverb | CHANGED | rc=0 >>
+This machine hostname is "{{ ansible_facts.hostname }}"
+This machine ip address is "{{ ansible_facts.default_ipv4.address }}"
+[student@master ansible]$ 
+
+
+
+
+
+In a normal file if you mention a (variable or a fact the value) it does not change.
+Normal linux files does not support facts and variable in it so that is the reason we use jinja2 template because it supports variable, facts, loops, comments.
+
+
+----------------------------------------------
+CREATING JINJA2 TEMPLATE
+----------------------------------------------
+Jinja2 template always have a .j2 extension
+For example ==>  httpd.conf ==> httpd.conf.j2
+
+[student@master ansible]$ mv testing.txt testing.txt.j2
+
+
+----------------------------------------------
+EDITING JINJA2 TEMPLATE
+----------------------------------------------
+In jinja2 template we do not define variable in "double quotes" ony curly brackets.
+
+In our template we will also define a "normal variable" and its value will be defined in host_vars file
+
+We will also mention a comment syntax which will disappear upon executing it on the servers
+
+
+----------------------------------------------
+[student@master ansible]$ vim testing.txt.j2
+This machine hostname is {{ ansible_facts.hostname }}
+
+This machine ip address is {{ ansible_facts.default_ipv4.address }}
+
+Listen {{ port_number }}
+
+{# this is a testing comment #}
+                           
+
+:wq! 
+                         
+----------------------------------------------
+CREATING HOST_VARS DIR AND VARIABLE FILES INSIDE
+----------------------------------------------
+
+
+[student@master ansible]$ mkdir host_vars
+[student@master ansible]$ cd host_vars
+[student@master host_vars]$ 
+[student@master host_vars]$ vim servera
+port_number: 80
+
+:wq!
+
+[student@master host_vars]$ vim serverb
+port_number: 8080
+
+:wq!
+
+-------------------------------------------------------------------------------
+MODIFYING THE COPY.YML PLAYBOOK TO REFLECT WITH THE TESTING.TXT.J2 JINJA2 TEMP.
+THEN COPY THE TESTING.TXT.J2 TEMPLATE TO SERVERA & SERVERB
+------------------------------------------------------------------------------
+Adding template module.
+Changing the src from .txt to .txt.j2
+Leaving the des as it is .txt
+
+[student@controlnode ansible]$ vim copy.yml
+--- 
+ - name: copying the file to managed host machines
+   hosts: all
+   tasks: 
+     - name: copying texting.txt.j2 to /tmp
+       ansible.builtin.template:
+         src: testing.txt.j2
+         dest: /tmp/testing.txt
+:wq!
+
+
+---------------------------
+RUNNING COPY.YML PLAYBOOK
+---------------------------
+
+[student@master ansible]$ ansible-playbook copy.yml 
+
+PLAY [copying the file to managed host machines] ************************************************************
+
+TASK [Gathering Facts] **************************************************************************************
+ok: [serverb]
+ok: [servera]
+
+TASK [copying texting.txt.j2 to /tmp] ***********************************************************************
+changed: [serverb]
+changed: [servera]
+
+PLAY RECAP **************************************************************************************************
+servera                    : ok=2    changed=1    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+serverb                    : ok=2    changed=1    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
+
+
+------------------------------------------
+VERIFYING COPY.YML JINJA2 TEMPLATE RESULTS
+------------------------------------------
+The destination address in the adhoc cmd is /tmp/testing.txt not with .j2 because that is what we have specified in the playbook
+
+
+[student@master ansible]$ ansible all -m shell -a "cat /tmp/testing.txt"
+serverb | CHANGED | rc=0 >>
+This machine hostname is serverb
+
+This machine ip address is 10.0.0.115
+
+Listen 8080
+servera | CHANGED | rc=0 >>
+This machine hostname is servera
+
+This machine ip address is 10.0.0.26
+
+Listen 80
+
+-------------------------
+**Note** => The values have changed
+The facts values, variable vaule all have changed to their values.
+The testing comment is not displaying as expected.
+
+
+------------------------------------------
+****** END OF DAY 10 LECTURE ******
+------------------------------------------

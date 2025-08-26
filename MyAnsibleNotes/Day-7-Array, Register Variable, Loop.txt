@@ -1,0 +1,526 @@
+Day-7 Agenda:
+-------------
+Array
+Register Variable
+Loop
+
+==================================================================
+ 			**** ARRAY *****
+==================================================================
+
+Array:- You can store multiple values in one variable
+Suppose you have one variable name "user" where you want to store the value of all these users.
+
+user: hemant, prashant , tahir, samir.
+When you need to store multiple values in a variable; you need an arry.
+
+
+________________________________________________________________________________
+
+(Theory) Using Array To Manage Group Of Variable
+----------------------------------------
+We also use array, when we need to define a group of variables.
+Suppose you want to create a group-of-variable by name "user_management"
+Using user_management we will create group-of-variable to enter the teams name in your office environment.
+
+
+user_management:==> in this we are defining our office team
+
+-Developer: bhagat, hemant
+
+-Tester: tahir, samir
+
+-Production: judge, jai
+
+Every team now has have different set of users.
+We have to define these in a variable & the variable name is "user_management".
+
+In these cases array comes in use.
+Array means there will be one variable with multiple values of the array. 
+
+
+________________________________________________________________________________
+
+Creating an Array To Manage Group-Of-Variable
+------------------------------------------------
+user_management      # will be the 1st variable created called 1st line variable.
+   developer  	     # will be the 2nd variable created called 2nd line variable.
+      user_1: bhagat # will be the 3rd variable created called 3rd line variable.
+      user_2: hemant #
+
+  tester  	     # will be the 2nd variable created called 2nd line variable.
+      user_1: tahir  # will be the 3rd variable created called 3rd line variable.
+      user_2: samir  #
+
+
+  production  	     # will be the 2nd variable created called 2nd line variable.
+      user_1: judge  # will be the 3rd variable created called 3rd line variable.
+      user_2: jai    #
+
+(very important normal vim mode command to clear line from # onward :%s/#.*// for use :g/developer/s/#.*// to clear from a specific line )
+: – Enters command mode
+
+%s – Applies the substitution to all lines
+
+#.* – Matches # and everything after it on the line
+
+// – Replaces it with nothing
+
+
+________________________________________________________________________________
+
+How To Call An Array in a Playbook
+-----------------------------------------------------
+We need to call username judge from production team
+
+"{{ user_management.production.user_1 }} # to call user the 1st.2nd.3rd line variable                  					   using a dot 
+
+"{{ user_management.tester.user_1 }}
+
+
+"{{ user_management.developer.user_1 }}
+
+
+________________________________________________________________________________
+
+ARRAY LABS
+---------------
+1 - Run the adhoc command to ping the server 
+2 - Create a External Variable file for Array with .txt or .yml up to you:-
+[student@master ~]$ vim array.txt 
+user_management:
+  dev:
+    user_1: bhagat
+    user_2: samir
+
+  test:
+    user_1: tahir
+    user_2: judge
+
+  prod:
+    user_1: hemant 
+    user_2: zuffer
+
+:wq!
+____________________________________________________________________________
+
+
+3- Create an Array playbook:-
+[student@master ~]$ vim array-playbook.yml
+---
+- name: using array in my play
+  hosts: servera
+  vars_files:
+    - array-var.txt
+
+  tasks:
+    - name: creating tahir user
+      ansible.builtin.user:
+        name: "{{ user_management.test.user_1 }}"
+        state: present
+
+    - name: creating judge user
+      ansible.builtin.user:
+        name: "{{ user_management.test.user_2 }}"
+        state: present
+
+:wq!
+
+____________________________________________________________________________
+
+
+4- [student@master ansible]$ ansible-playbook array-playbook.yml --syntax-check
+
+playbook: array-playbook.yml
+
+
+____________________________________________________________________________
+
+
+Before running the actual playbook - ensure the user is not already created on the servers if yes delete it.
+
+5- [student@master ansible]$ ansible-playbook array-playbook.yml
+
+PLAY [using array in my play] *************************************************************
+
+TASK [Gathering Facts] ********************************************************************
+ok: [servera]
+
+TASK [creating tahir user] ****************************************************************
+changed: [servera]
+
+TASK [creating judge user] ****************************************************************
+changed: [servera]
+
+PLAY RECAP ********************************************************************************
+servera                    : ok=3    changed=2    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+
+[student@master ansible]$ 
+
+
+____________________________________________________________________________
+
+
+Verifying with adhoc if the users have been created
+6- [student@master ansible]$ ansible servera -m shell -a "id judge && id tahir"
+servera | CHANGED | rc=0 >>
+uid=1008(judge) gid=1008(judge) groups=1008(judge)
+uid=1006(tahir) gid=1010(tahir) groups=1010(tahir)
+[student@master ansible]$ 
+
+
+==================================================================
+ 		**** REGISTER VARIABLE *****
+==================================================================
+
+
+How to verify if the user had created without the adhoc command.
+------------------------------------------------------------------------------
+When writing a large playbook with many tasks like installing packages or starting services etc.
+
+Using "register" in Ansible is used to store the output/result of a task in a variable, so you can use it later in the playbook.
+
+This helps us check whether a service actually started or a command succeeded, and take action based on that.
+
+____________________________________________________________________________
+
+Lets create a user using adhoc command
+----------------------------------------
+8- Note the user create adhoc command, creates the users and verifies its creation:- 
+[student@master ansible]$ ansible servera -m user -a "user=steve state=present"
+servera | CHANGED => {
+    "ansible_facts": {
+        "discovered_interpreter_python": "/usr/bin/python3"
+    },
+    "changed": true,
+    "comment": "",
+    "create_home": true,
+    "group": 1012,
+    "home": "/home/steve",
+    "name": "steve",
+    "shell": "/bin/bash",
+    "state": "present",
+    "system": false,
+    "uid": 1009
+}
+[student@master ansible]$ 
+
+____________________________________________________________________________
+
+
+9. Using a Register Variable in a Playbook we can also confirm the Result Upon Execution:-
+In this playbook we will create a play and use register variable to store the output of the task in the variable. 
+
+Register will alint with the module. But register is not a module; it is a keyword thats captures the value of an output/result of a task.
+
+Debug is a module used which will be used to print the message; not to debug or troublshoot.
+
+[student@master ansible]$ vim register-play.yml
+---
+- name: using register variable
+  hosts: servera
+  tasks:
+    - name: creating nitin user
+      ansible.builtin.user:
+        name: nitin
+        shell: /sbin/nologin
+        comment: "This is Nitin User for Testing Purpose"
+        state: present
+      register: user_output
+
+    - name: printing user_output value
+      ansible.builtin.debug:
+        var: user_output
+:wq!
+
+--------------------------------------------------------------
+
+10- Verifying playbook result using Register Variable
+
+[student@master ansible]$ ansible-playbook register-play.yml 
+PLAY [using register variable] ************************************************************
+
+TASK [Gathering Facts] ********************************************************************
+ok: [servera]
+
+TASK [creating nitin user] ****************************************************************
+changed: [servera]
+
+TASK [printing user_output value] *********************************************************
+ok: [servera] => {
+    "user_output": {
+        "changed": true,
+        "comment": "This is Nitin User for Testing Purpose",
+        "create_home": true,
+        "failed": false,
+        "group": 1013,
+        "home": "/home/nitin",
+        "name": "nitin",
+        "shell": "/sbin/nologin",
+        "state": "present",
+        "system": false,
+        "uid": 1010
+    }
+}
+
+PLAY RECAP ********************************************************************************
+servera                    : ok=3    changed=1    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+
+
+
+
+-------------------------------------------------------------------
+
+11- Lets say the output was long and if you only want to see the "state:present" value.
+We can also do that - just edit the playbook and add ".state" in the output.
+
+[student@master ansible]$ vim register-play.yml
+ - name: printing user_output value
+      ansible.builtin.debug:
+        var: user_output.state  <== here add .state
+:wq!
+
+----------------------------------------------------------------
+
+12- Verifying Again just with the "state:present" value
+[student@master ansible]$ ansible-playbook register-play.yml 
+
+PLAY [using register variable] ************************************************************
+
+TASK [Gathering Facts] ********************************************************************
+ok: [servera]
+
+TASK [creating nitin user] ****************************************************************
+ok: [servera]
+
+TASK [printing user_output value] *********************************************************
+ok: [servera] => {
+    "user_output.state": "present"
+}
+
+PLAY RECAP ********************************************************************************
+servera                    : ok=3    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+
+[student@master ansible]$ 
+
+
+==================================================================
+			***** LOOP *****
+==================================================================
+
+Let's open the Array playbook that we created earlier and take a look. We created two users, so we had to specify the task twice. If we had to create 10, 20, or even 300 users, would we have to use the user module 300 times?
+
+How does loop work In a playbook
+----------------------------------
+
+First Step :=> The ansible.builtin.user module will run.
+
+
+Second Step :=> Instead of listing multiple usernames under name, the {{ item }} variable is used. This variable is reserved for loops.
+
+
+Third Step :=> The loop should indent with module. Under loop a list will be created and {{ item }} will take values from that list.  For each item in that list, the module runs once.
+
+--------------------------------------------------------------------------
+
+Creating First Loop Playbook
+-------------------------------
+13- [student@master ansible]$ vim loop-play.yml
+
+---
+ - name: using loop in my playbook
+   hosts: servera
+   tasks:
+    - name: creating mulitple users at a time
+      ansible.builtin.user:
+        name: "{{ item }}" 
+        state: present
+      loop:
+         - rajbahadur
+         - ranjit
+         - ravi
+         - shubham
+         - amit
+:wq!
+
+------------------------------------------------------------------------
+
+
+Running the First Loop Playbook
+------------------------------
+Now runnign the same module we have created all these users:-
+
+
+14- [student@master ansible]$ ansible-playbook loop-play.yml 
+
+PLAY [using loop in my playbook] **********************************************************
+
+TASK [Gathering Facts] ********************************************************************
+ok: [servera]
+
+TASK [creating mulitple users at a time] **************************************************
+changed: [servera] => (item=rajbahadur)
+changed: [servera] => (item=ranjit)
+changed: [servera] => (item=ravi)
+ok: [servera] => (item=shubham)
+changed: [servera] => (item=amit)
+
+PLAY RECAP ********************************************************************************
+servera                    : ok=2    changed=1    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+
+
+---------------------------------------------------------------------------------
+Creating 5 Groups and Adding Users using Loop Playbook
+--------------------------------------------------
+
+
+15- [student@master ansible]$ vim loop-play.yml
+---
+ - name: using loop in my playbook
+   hosts: servera
+   tasks:
+
+    - name: creating 5 groups
+      ansible.builtin.group:
+        name: "{{ item }}"
+        state: present
+      loop:
+         - developer
+         - tester
+         - QA
+         - monitoring
+         - production
+
+    - name: creating mulitple users at a time
+      ansible.builtin.user:
+        name: "{{ item.user_name }}"
+        groups: "{{ item.group_name }}"
+        state: present 
+      loop: 
+         - user_name: rajbahadur
+           group_name: developer
+
+         - user_name: ranjit
+           group_name: tester
+
+         - user_name: ravi
+           group_name: QA
+
+         - user_name: shubham
+           group_name: monitoring
+
+         - user_name: amit
+           group_name: production
+
+:wq!
+
+---------------------------------------------------------------
+Verifying 5 Groups and Adding Users using Loop Playbook
+------------------------------------------------------------------
+
+16 - [student@master ansible]$ ansible servera -m shell -a "tail -n5 /etc/group"
+servera | CHANGED | rc=0 >>
+ravi:x:1016:
+amit:x:1017:
+QA:x:1018:ravi
+monitoring:x:1019:shubham
+production:x:1020:amit
+[student@master ansible]$ 
+
+[student@master ansible]$ ansible servera -m shell -a "id rajbahadur && id ranjit"
+servera | CHANGED | rc=0 >>
+uid=1011(rajbahadur) gid=1014(rajbahadur) groups=1014(rajbahadur),1002(developer)
+uid=1012(ranjit) gid=1015(ranjit) groups=1015(ranjit),1004(tester)
+
+----------------------------------------------------------------------
+Creating the Loop List in a External File
+---------------------------------------------
+
+17 - Now if the playbook to long. Can we shorten this playbook by providing loop list in a external file:
+
+[student@master ansible]$ vim loop-play.yml
+---
+ - name: using loop in my playbook
+   hosts: servera
+   vars_files:
+    - external-file.yml 
+   tasks:
+
+    - name: creating 5 groups
+      ansible.builtin.group:
+        name: "{{ item }}"
+        state: present
+      loop: "{{ users }}"
+      
+    - name: creating mulitple users at a time
+      ansible.builtin.user:
+        name: "{{ item.user_name }}"
+        groups: "{{ item.group_name }}"
+        state: present
+      loop:
+         - user_name: rajbahadur
+           group_name: developer
+
+         - user_name: ranjit
+           group_name: tester
+
+         - user_name: ravi
+           group_name: QA
+
+         - user_name: shubham
+           group_name: monitoring
+
+         - user_name: amit
+           group_name: production
+
+:wq!
+
+--------------------------------------------------------------
+
+18 - [student@master ansible]$ vim external-file.yml
+users:
+  - a
+  - b
+  - c
+  - d
+  - e
+:wq!
+
+
+----------------------------------------------------
+See the abcde groups have been created:
+---------------------------------------------
+19 - [student@master ansible]$ ansible-playbook loop-play.yml 
+
+PLAY [using loop in my playbook] **********************************************************
+
+TASK [Gathering Facts] ********************************************************************
+ok: [servera]
+
+TASK [creating 5 groups] ******************************************************************
+changed: [servera] => (item=a)
+changed: [servera] => (item=b)
+changed: [servera] => (item=c)
+changed: [servera] => (item=d)
+changed: [servera] => (item=e)
+
+TASK [creating mulitple users at a time] **************************************************
+ok: [servera] => (item={'user_name': 'rajbahadur', 'group_name': 'developer'})
+ok: [servera] => (item={'user_name': 'ranjit', 'group_name': 'tester'})
+ok: [servera] => (item={'user_name': 'ravi', 'group_name': 'QA'})
+ok: [servera] => (item={'user_name': 'shubham', 'group_name': 'monitoring'})
+ok: [servera] => (item={'user_name': 'amit', 'group_name': 'production'})
+
+PLAY RECAP ********************************************************************************
+servera                    : ok=3    changed=1    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+
+[student@master ansible]$ 
+
+
+
+
+
+
+
+
+

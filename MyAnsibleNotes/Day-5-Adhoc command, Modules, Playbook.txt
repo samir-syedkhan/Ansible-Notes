@@ -1,0 +1,496 @@
+Adhoc command, Modules, Playbook, Privilege escalation parameter in ansible.cfg
+
+=================================================================================
+
+[student@master ~]$ sudo vim /etc/hosts 
+10.0.0.26   servera
+10.0.0.115  serverb
+
+:wq!
+
+-----------------------------------------------
+We will no longer work from the default config file location /etc/ansbile.
+In production we dont work from there.
+
+[student@master ~]$ mkdir ansible
+[student@master ~]$ ls
+ansible  Desktop  Documents  Downloads  Music  Pictures  Public  Templates  Videos
+[student@master ~]$ 
+[student@master ~]$ cd ansible
+[student@master ansible]$ vi hosts
+[dev]
+servera
+serverb
+
+:wq!
+
+
+[student@master ansible]$ vi ansible.cfg
+[defaults]
+inventory = ./hosts
+remote_user = student
+ask_pass = false
+private_key_file = /etc/ansible/id_rsa
+host_key_checking = false
+
+:wq!
+
+
+=========================================================================
+          ************** What is Adhoc command **************
+=========================================================================
+-------------------------
+Adhoc command is used to perform a quick one-time tasks on managed using one module at a time.
+
+student@master ansible]$ ansible all -m ping
+serverb | SUCCESS => {
+    "ansible_facts": {
+        "discovered_interpreter_python": "/usr/bin/python3"
+    },
+    "changed": false,
+    "ping": "pong"
+}
+servera | SUCCESS => {
+    "ansible_facts": {
+        "discovered_interpreter_python": "/usr/bin/python3"
+    },
+    "changed": false,
+    "ping": "pong"
+
+--------------------------------------------------
+Addign user using a adhoc command  with user module.
+=========================================================
+you can create user without anisble, by using ssh.
+here -m is module and module name is = user
+-a = arguments or options used wit -m user module ex) username, shell, comment section etc
+In our case we are using arguments name, shell, state = means create user or delete. 
+If creating use present. If delete use absent. If editing also use present.
+
+
+
+[student@master ansible]$ ansible servera -m user -a "name=shubham shell=/bin/bash state=present"
+
+you will get a red error message
+------------------------------------------------------------------
+serverb | FAILED! => {
+    "ansible_facts": {
+        "discovered_interpreter_python": "/usr/bin/python3"
+    },
+    "changed": false,
+    "msg": "useradd: Permission denied.\nuseradd: cannot lock /etc/passwd; try again later.\n",
+    "name": "shubham",
+    "rc": 1
+}
+
+The error message says on servera you dont have permissions to run useradd and edit in /etc/passwd because you also dont have write permissions either.
+
+This means you the control node user needs (Privilege escalation).
+We need to add a Privilege escalation parameter in the ansible.cfg file
+=====================================================================
+Adding Privilege Escalation parameter in the ansible.cfg
+
+[student@master ansible]$ vi ansible.cfg 
+[defaults]
+inventory = ./hosts
+remote_user = student
+ask_pass = false
+private_key_file = /etc/ansible/id_rsa
+host_key_checking = false
+
+[privilege_escalation]
+become = true  
+become_method = sudo   
+become_user = root   
+become_ask_pass = false  
+
+:wq!
+
+-----------------------------------------------------------------------------
+# become means want to become some other use i.e root.
+# become_method means which method to use sudo.
+# become_user whose power should student user have root.
+# means when using sudo powers dont ask for password.
+
+Now lets add the user again using adhac commands:-
+[student@master ansible]$ ansible servera -m user -a "name=shubham shell=/bin/bash state=present"
+servera | CHANGED => {
+    "ansible_facts": {
+        "discovered_interpreter_python": "/usr/bin/python3"
+    },
+    "changed": true,
+    "comment": "",
+    "create_home": true,
+    "group": 1001,
+    "home": "/home/shubham",
+    "name": "shubham",
+    "shell": "/bin/bash",
+    "state": "present",
+    "system": false,
+    "uid": 1001
+
+============================================================================
+
+Now you can either use the Privilege Escalation on controller node. 
+
+Or removing the parameter from ansbile.cfg file.
+
+But giving sudo powers to controller node user on managed nodes. Then run the adhoc command with the -b = become option. -- see example below.
+
+[student@master ansible]$ ansible serverb -m user -a "name=durant shell=/bin/bash state=present" -b
+
+
+But if you had 100 server you would have to add sudo entry for student user on all 100 servers.
+
+
+While with Privilege Escalation you only have to make an entry on the controller node only for all managed nodes one time. 
+
+---------------------------------------------------------------------------
+Addign group using a adhoc command  with group module.
+=========================================================
+[student@master ansible]$ ansible servera -m group -a "name=developer state=present"
+servera | CHANGED => {
+    "ansible_facts": {
+        "discovered_interpreter_python": "/usr/bin/python3"
+    },
+    "changed": true,
+    "gid": 1002,
+    "name": "developer",
+    "state": "present",
+    "system": false
+
+--------------------------------------------------------------
+Addign a package (failed attempt) using a adhoc command  with yum module.
+=========================================================================
+For this first you have to ensure:
+
+Either you have local repo configured on servera and server from the iso that is usually mounted - in my case i had local repo created.
+
+[student@master ansible]$ lsblk | grep -i rhel
+  ├─rhel-root 253:0    0 25.4G  0 lvm  /
+  └─rhel-swap 253:1    0    3G  0 lvm  [SWAP]
+sr0            11:0    1 10.3G  0 rom  /run/media/student/RHEL-9-4-0-BaseOS-x86_64
+
+
+or Either you have to have both server and server Registered with Red Hat Subscription
+--------------------------------------------------------------------------
+
+[student@master ansible]$ ansible servera -m yum -a "name=httpd state=present"
+
+Either you will get green message because httpd might already be installed on your machine.
+
+Or You will get red error in my case i chatgpt it and found out the repository i had created for servera and serverb in /etc/yum.repos.d/abc.repo file mentioned the iso mountpoint under root file:///run/media/root/RHEL-9-4-0-BaseOS-x86_64 while they were mounted under user=student
+[student@master ansible]$ lsblk | grep -i rhel
+  ├─rhel-root 253:0    0 25.4G  0 lvm  /
+  └─rhel-swap 253:1    0    3G  0 lvm  [SWAP]
+sr0            11:0    1 10.3G  0 rom  /run/media/student/RHEL-9-4-0-BaseOS-x86_64
+
+-----------------------------------------------------------------------------
+(Sucessfully) Addign a package using a adhoc command with yum module.
+========================================================================
+Once the error was fixed i was able to install yum package
+[student@master ansible]$ ansible servera -m yum -a "name=httpd state=present"
+servera | CHANGED => {
+    "ansible_facts": {
+        "discovered_interpreter_python": "/usr/bin/python3"
+    },
+    "changed": true,
+    "msg": "",
+    "rc": 0,
+    "results": [
+        "Installed: apr-1.7.0-12.el9_3.x86_64",
+        "Installed: apr-util-1.6.1-23.el9.x86_64",
+        "Installed: apr-util-bdb-1.6.1-23.el9.x86_64",
+        "Installed: apr-util-openssl-1.6.1-23.el9.x86_64",
+        "Installed: redhat-logos-httpd-90.4-2.el9.noarch",
+        "Installed: mod_http2-2.0.26-1.el9.x86_64",
+        "Installed: httpd-2.4.57-8.el9.x86_64",
+        "Installed: httpd-core-2.4.57-8.el9.x86_64",
+        "Installed: httpd-filesystem-2.4.57-8.el9.noarch",
+        "Installed: mod_lua-2.4.57-8.el9.x86_64",
+        "Installed: httpd-tools-2.4.57-8.el9.x86_64"
+    ]
+}
+
+-------------------------------------------------------------------
+Checking if httpd is already avaiable using adhoc commands with shell module
+============================================================================
+First we will run the command again to get a green message
+[student@master ansible]$ ansible servera -m yum -a "name=httpd state=present"
+
+Recevied a green message
+
+The shell module is used to run any shell command on a managed node — just like typing it into a terminal.
+
+
+[student@master ansible]$ ansible servera -m shell -a "rpm -q httpd"
+servera | CHANGED | rc=0 >>
+httpd-2.4.57-8.el9.x86_64
+[student@master ansible]$ 
+=========================================================================
+***************** END OF ADHOC COMMAND ***************
+=========================================================================
+
+=========================================================================
+          ************** What is Module command **************
+=========================================================================
+What is Module?
+Modules are pre-built commands, automation code, or script that Ansible uses to do specific tasks on managed nodes — just like you would with regular Linux commands.
+where can we find it?
+Where can we find the arguments of a Moudle?
+
+How to list/check modules
+ansible-doc -l | less
+
+To see the argument of a particular module i.e "user".
+ansible-doc user | less
+Note:- Arguments with a = ex) "=name" are mandatory arguments
+
+
+=====================================================================
+            ********* What is a Playbook **********
+=====================================================================
+
+What is Playbook
+It is a yaml script file in which you define your tasks.
+You can create multiple play in a playbook.
+Every play represents taks and taret host.
+
+=====================================================================
+
+Playbook Structure
+--------------------
+1 Playbook is the main thing
+
+2 Inside playbook there are PLAYS.
+  A playbook can have many PLAYS.
+
+3 Inside a play we specify hosts and tasks.
+  Host (servera servera)
+  Task (user, group
+
+4 A New play in the playbook
+  Host (severa)
+  Task (yum)
+
+5 A New play in the playbook
+  Host (severc)
+  Task (user, group, yum)
+
+6 A play always STARTS with --- (mandatory)
+
+7 A play always STARTS with ... (optional)
+
+9 We dont use equal= in a yaml playbook we use colon:.
+
+10 Yaml uses list & dictionaries
+   list starts with - ex) => name: Install package - used for multiple items like
+   tasks, hosts, variables etc
+   
+   dictionary is formatted as key:value ex) name: httpd => used to describe 
+   properties or settings
+
+11 Indentation is the key meaning alignment.
+
+12 A playbook name always has a .yml or .yaml extension.   
+
+
+=====================================================================
+
+Creating Our First Playbook 
+--------------------------------------
+
+[student@master ~]$ vim user.yml
+---
+ - hosts: servera,serverb
+   tasks:
+      - user:
+              name: tahir
+              state: present
+                
+      - group:  
+              name: tester
+              state: present
+                
+      - yum:    
+              name: bind
+              state: present
+
+:wq!
+
+--------------------------------------------------------------------
+
+Executing Our First Playbook 
+--------------------------------------
+This command checks for indentation error, code error etc in yaml file.
+If you see the playbook name infront of playbook it means your playbook is healthy.
+
+[student@master ansible]$ ansible-playbook user.yml --syntax-check
+playbook: user.yml
+
+
+
+But if there is an error - Ex) Go into the user.yml playbook and move an indent; Combine the -group.
+[student@master ~]$ vim user.yml
+      -group:  <== combine - & group
+              name: tester
+              state: present
+:wq!
+
+
+[student@master ansible]$ ansible-playbook user.yml --syntax-check
+ERROR! We were unable to read either as JSON nor YAML, these are the errors we got from each:
+JSON: Expecting value: line 1 column 1 (char 0)
+
+Syntax Error while loading YAML.
+  did not find expected '-' indicator
+
+The error appears to be in '/home/student/ansible/user.yml': line 8, column 7, but may
+be elsewhere in the file depending on the exact syntax problem.
+
+The offending line appears to be:
+
+
+      -group:
+      ^ here
+
+-------------------------------------------------------------
+Fixing the error in our playbook & verifying
+--------------------------------------------------
+[student@master ansible]$ ansible-playbook user.yml --syntax-check
+
+playbook: user.yml
+
+
+--------------------------------------------------------
+Executing Our First Playbook
+--------------------------------------------------------
+[student@master ansible]$ ansible-playbook user.yml 
+
+PLAY [servera,serverb] *********************************************************
+
+TASK [Gathering Facts] *********************************************************
+ok: [servera]
+ok: [serverb]
+
+TASK [user] ********************************************************************
+ok: [servera]
+ok: [serverb]
+
+TASK [group] *******************************************************************
+ok: [serverb]
+ok: [servera]
+
+TASK [yum] *********************************************************************
+changed: [servera]
+changed: [serverb]
+
+PLAY RECAP *********************************************************************
+servera                    : ok=4    changed=1    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+serverb                    : ok=4    changed=1    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0 
+
+
+
+----------------------------------------------------------------
+Notice in our playbook out. We only see the name of our module that are executed.
+But If we were able to see the name of user, group and the package it would've been better. 
+
+So we will now add comments to our playbook. 
+Using "name" feature we can add comments at the start of playbook to define why is this playbook created.
+Then we can comments using name after every module to define what each module will be do.
+
+
+--------------------------------------------------------
+Adding Comments using Name feature in our Playbook
+-----------------------------------------------------
+[student@master ansible]$ vim user.yml
+---
+ - name: Managing user accounts, groups and packages in servera and serverb machine
+   hosts: servera,serverb
+   tasks: 
+      - name: Adding tahir user in the host
+        user:
+              name: tahir
+              state: present
+
+      - name: adding tester group in hosts
+        group:
+              name: tester
+              state: present
+
+      - name: installing bind package
+        yum:
+              name: bind
+              state: present
+:wq!
+
+
+
+----------------------------------------------------------
+See Output Now
+----------------------------------
+[student@master ansible]$ ansible-playbook user.yml 
+
+PLAY [Managing user accounts, groups and packages in servera and serverb machine] ***
+
+TASK [Gathering Facts] *********************************************************
+ok: [servera]
+ok: [serverb]
+
+TASK [Adding tahir user in the host] *******************************************
+ok: [serverb]
+ok: [servera]
+
+TASK [adding tester group in hosts] ********************************************
+ok: [serverb]
+ok: [servera]
+
+TASK [installing bind package] *************************************************
+ok: [servera]
+ok: [serverb]
+
+PLAY RECAP *********************************************************************
+servera                    : ok=4    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+serverb                    : ok=4    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+
+
+-----------------------------------------------------------------------------
+Verifying using adhoc commands that user, group are created and package is installed:
+-----------------------------------------------------------------------------
+[student@master ansible]$ ansible dev -m shell -a "id tahir"
+servera | CHANGED | rc=0 >>
+uid=1002(tahir) gid=1003(tahir) groups=1003(tahir)
+serverb | CHANGED | rc=0 >>
+uid=1003(tahir) gid=1003(tahir) groups=1003(tahir)
+[student@master ansible]$ 
+
+
+
+[student@master ansible]$ ansible dev -m shell -a "grep -i tester /etc/group"
+servera | CHANGED | rc=0 >>
+tester:x:1004:
+serverb | CHANGED | rc=0 >>
+tester:x:1004:
+
+
+
+[student@master ansible]$ ansible dev -m shell -a "rpm -qa bind"
+servera | CHANGED | rc=0 >>
+bind-9.16.23-15.el9.x86_64
+serverb | CHANGED | rc=0 >>
+bind-9.16.23-15.el9.x86_64
+[student@master ansible]$ 
+
+=====================================================================
+
+Playbook with multiple play
+
+
+=====================================================================
+
+END OF DAY 5 
+
+=====================================================================
+
+
+
+

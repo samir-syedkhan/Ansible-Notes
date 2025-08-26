@@ -1,0 +1,88 @@
+lab setup and  installation ? 
+
+
+Master (Ansible server)
+
+OS:  Linux  based 
+Hardware :  2Gi/1cpu/20 GBHD
+RHEL-9 
+
+
+based on fork value ?  5 
+
+
+1-25:  4Gi
+25 -50 :  8Gi
+50 
+
+
+Manage-1:   RHEL-9:  1G/1cpu/10HD
+
+Manage-2   RHEL-9
+
+____________________________________________
+
+1. Physical servers 
+2. Virtual Machine
+                 1. VMware
+                 2. KVM
+                 3. Hyper-V
+                 4. Openstack
+                 5. AWS  
+
+
+
+
+1. Local  Laptop
+
+
+virtulization software:  VMware workstation/ oracle virtual box ? 
+
+
+2. Cloud computing 
+
+
+
+
+How to install from Redhat network (online mode )  ?
+
+redhat.com ? 
+
+
+
+yum   package manager  ?  software redhat  install 
+
+
+
+subscription-manager register 
+subscription-manager repos --list | grep ansible
+subscription-manager repos --enable ansible-2.9-for-rhel-9-x86_64-rpms
+
+
+
+
+
+
+
+
+How to install from Redhat network (offline  mode ) 
+
+
+
+step-1:  DVD  mount 
+
+
+ Cloud
+
+1. account 
+2. 
+
+
+
+
+
+
+
+
+
+
